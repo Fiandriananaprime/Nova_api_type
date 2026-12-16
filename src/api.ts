@@ -1818,68 +1818,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stores/{id}/follow": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Follow a store */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Store followed */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        /** Unfollow a store */
-        delete: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Store unfollowed */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/buyer/profile": {
         parameters: {
             query?: never;
@@ -2465,13 +2403,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Updated cart */
-                200: {
+                /** @description Cart item added */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Cart"];
+                        "application/json": components["schemas"]["CartItem"];
                     };
                 };
                 /** @description Insufficient stock */
@@ -2514,14 +2452,12 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Updated cart */
-                200: {
+                /** @description item deleted successfully */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": components["schemas"]["Cart"];
-                    };
+                    content?: never;
                 };
             };
         };
@@ -2552,7 +2488,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Cart"];
+                        "application/json": components["schemas"]["CartItem"];
                     };
                 };
             };
@@ -2753,7 +2689,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/favorites/products": {
+    "/buyer/favorites/products": {
         parameters: {
             query?: never;
             header?: never;
@@ -2770,13 +2706,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Favorite products */
+                /** @description Favorite products with display details from the product service */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Product"][];
+                        "application/json": components["schemas"]["FavoriteProduct"][];
                     };
                 };
             };
@@ -2789,7 +2725,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/favorites/products/{productId}": {
+    "/buyer/favorites/products/{productId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2855,7 +2791,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/favorites/stores": {
+    "/buyer/favorites/stores": {
         parameters: {
             query?: never;
             header?: never;
@@ -2886,6 +2822,68 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/buyer/favorites/stores/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow a store */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    storeId: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Store followed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Unfollow a store */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    storeId: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Store unfollowed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -7550,7 +7548,6 @@ export interface components {
         Cart: {
             items?: components["schemas"]["CartItem"][];
             subtotal?: number;
-            itemsCount?: number;
         };
         OrderItem: {
             /** Format: uuid */
@@ -7956,6 +7953,18 @@ export interface components {
             /** Format: uuid */
             productId?: string;
             isFavorite?: boolean;
+        };
+        FavoriteProduct: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            rating: number;
+            reviewCount: number;
+            storeName: string;
+            /** Format: uuid */
+            storeId: string;
+            /** @description URL of the product image marked as default. */
+            image: string;
         };
         TrackingPoint: {
             /** Format: uuid */
