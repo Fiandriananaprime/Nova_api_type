@@ -30,12 +30,24 @@ export interface paths {
                 /** @description User registered successfully */
                 201: {
                     headers: {
+                        /** @description Sets the HttpOnly verification_token cookie for account verification. */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            role: components["schemas"]["UserRole"];
+                            /** Format: email */
+                            email: string | null;
+                            status: components["schemas"]["UserStatus"];
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
                     };
                 };
+                400: components["responses"]["ValidationError"];
                 /** @description Email already in use */
                 409: {
                     headers: {
@@ -43,7 +55,6 @@ export interface paths {
                     };
                     content?: never;
                 };
-                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -71,7 +82,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SellerApplication"];
+                    "application/json": components["schemas"]["SellerApplicationRequest"];
                 };
             };
             responses: {
@@ -84,7 +95,8 @@ export interface paths {
                         "application/json": components["schemas"]["SellerApplication"];
                     };
                 };
-                /** @description Email already in use */
+                401: components["responses"]["Unauthorized"];
+                /** @description A seller application already exists for this account */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -126,15 +138,24 @@ export interface paths {
                 /** @description Authentication successful */
                 200: {
                     headers: {
-                        /** @description Sets access_token and refresh_token as Secure, HttpOnly cookies. remember=true may extend refresh lifetime. */
+                        /** @description Sets HttpOnly, SameSite=Lax access_token and refresh_token cookies; Secure is enabled in production. remember=true may extend refresh lifetime. */
                         "Set-Cookie"?: string[];
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["AuthLoginUser"];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+                /** @description The account's email or phone identifier has not been verified. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -166,7 +187,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["AuthMe"];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
@@ -189,7 +210,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Request password reset */
+        /**
+         * Request password reset
+         * @description When the identifier matches an account, the response sets a verification_token cookie for the password-reset flow.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -206,10 +230,210 @@ export interface paths {
                 /** @description Password reset request accepted */
                 202: {
                     headers: {
+                        /** @description Verification-session cookie, set when the identifier matches an account. */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Password reset code has been sent. */
+                            message: string;
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset the account password with a verification code */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequest"];
+                };
+            };
+            responses: {
+                /** @description Password reset successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Password reset successfully */
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Invalid or expired verification code */
+                400: {
+                    headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/novamarket-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a Product Studio AI response
+         * @description External integration used by the Seller Product Studio. The origin is configured through VITE_AI_API_ORIGIN and is not proxied by Nova API Gateway.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProductStudioAIRequest"];
+                };
+            };
+            responses: {
+                /** @description Generated response; streamed when stream is true */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductStudioAIResponse"];
+                        "text/event-stream": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email/send-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an email verification code
+         * @description Sends a verification code to the account associated with the email address.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: email
+                         * @example user@example.com
+                         */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Verification request accepted; the code is not returned. */
+                204: {
+                    headers: {
+                        /** @description HttpOnly verification_token cookie for the email verification flow. */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/{channel}/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend a verification code
+         * @description Resends a code to the account's registered email address or phone number.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    channel: "email" | "phone";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Verification code queued */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         delete?: never;
@@ -231,10 +455,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -279,18 +500,23 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        phone: string;
+                    };
+                };
+            };
             responses: {
-                /** @description Verification sent */
+                /** @description Verification request accepted; the OTP is not returned by auth-service. */
                 204: {
                     headers: {
+                        /** @description HttpOnly verification_token cookie for the phone verification flow. */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content?: never;
@@ -316,10 +542,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -343,6 +566,126 @@ export interface paths {
                     };
                     content?: never;
                 };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sudo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a sudo-mode verification code
+         * @description Sends a security verification code by email or phone before a sensitive action.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        method: "email" | "phone" | "totp" | "recovery_code";
+                    };
+                };
+            };
+            responses: {
+                /** @description Sudo verification code sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unsupported verification channel */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Too many verification code requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sudo/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a sudo-mode code
+         * @description Verifies the one-time code required for a sensitive action.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        method: "email" | "phone" | "totp" | "recovery_code";
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sudo verification accepted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid or expired verification code */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         delete?: never;
@@ -414,7 +757,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/account/email": {
+    "/account/profile/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -423,12 +766,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Change account email */
-        patch: {
+        /** Verify a pending email or phone change */
+        post: {
             parameters: {
                 query?: never;
                 header: {
@@ -440,68 +779,22 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ChangeEmailRequest"];
+                    "application/json": {
+                        code: string;
+                        /** @enum {string} */
+                        channel: "email" | "phone";
+                    };
                 };
             };
             responses: {
-                /** @description Email change requested */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-                /** @description Email already in use */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/account/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Change account password */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ChangePasswordRequest"];
-                };
-            };
-            responses: {
-                /** @description Password changed */
+                /** @description Contact change verified */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Current password is invalid */
+                /** @description Invalid or expired verification code */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -510,6 +803,10 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/account/security": {
@@ -548,7 +845,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/account/2fa/setup": {
+    "/account/2fa": {
         parameters: {
             query?: never;
             header?: never;
@@ -581,7 +878,28 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
+        /** Disable 2FA */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 2FA disabled */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -621,47 +939,6 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["RecoveryCodes"];
                     };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/account/2fa/disable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Disable 2FA */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["VerificationCodeRequest"];
-                };
-            };
-            responses: {
-                /** @description 2FA disabled */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -835,13 +1112,8 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
         /** Update privacy settings */
-        patch: {
+        put: {
             parameters: {
                 query?: never;
                 header: {
@@ -868,6 +1140,11 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/account/consents": {
@@ -972,59 +1249,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/account/notifications/{id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Mark notification as read */
+        /** Mark all current account notifications as read */
         patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Notification marked as read */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/account/notifications/read-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark all notifications as read */
-        post: {
             parameters: {
                 query?: never;
                 header: {
@@ -1045,10 +1271,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/account/notifications/{id}": {
@@ -1087,7 +1309,30 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /** Mark notification as read */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Notification marked as read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/account/data-export": {
@@ -1116,8 +1361,22 @@ export interface paths {
                         "application/zip": string;
                     };
                 };
-                /** @description Export is not ready */
+                /** @description Authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No export is available */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Export has expired */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1146,138 +1405,40 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CSRF validation failed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description An export is already being generated */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Too many export requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Backward-compatible alias for account profile */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Current profile */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Backward-compatible alias for account profile update */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProfileUpdateRequest"];
-                };
-            };
-            responses: {
-                /** @description Updated profile */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Backward-compatible alias for buyer preferences */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Buyer preferences */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["BuyerPreferences"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Backward-compatible alias for buyer preferences update */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["BuyerPreferences"];
-                };
-            };
-            responses: {
-                /** @description Updated preferences */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["BuyerPreferences"];
-                    };
-                };
-            };
-        };
         trace?: never;
     };
     "/categories": {
@@ -1323,7 +1484,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Category details */
+        /** Get category metadata and product attributes */
         get: {
             parameters: {
                 query?: never;
@@ -1335,13 +1496,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Category */
+                /** @description Category detail with its product attributes */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Category"];
+                        "application/json": components["schemas"]["CategoryDetails"];
                     };
                 };
                 404: components["responses"]["NotFound"];
@@ -1370,13 +1531,12 @@ export interface paths {
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
                     category?: string;
-                    sellerId?: string;
-                    storeId?: string;
                     minPrice?: number;
                     maxPrice?: number;
+                    brand?: string;
                     minRating?: number;
                     onSale?: boolean;
-                    sort?: "relevance" | "price_asc" | "price_desc" | "rating" | "newest";
+                    sort?: "relevance" | "price_asc" | "price_desc" | "rating" | "newest" | "popularity";
                 };
                 header?: never;
                 path?: never;
@@ -1391,7 +1551,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: components["schemas"]["Product"][];
+                            data?: components["schemas"]["ProductSummary"][];
                             meta?: components["schemas"]["PaginationMeta"];
                         };
                     };
@@ -1429,10 +1589,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            data?: components["schemas"]["Product"][];
-                            meta?: components["schemas"]["PaginationMeta"];
-                        };
+                        "application/json": components["schemas"]["ProductSummary"][];
                     };
                 };
             };
@@ -1470,7 +1627,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Product"];
+                        "application/json": components["schemas"]["ProductBuyer"];
                     };
                 };
                 404: components["responses"]["NotFound"];
@@ -1494,7 +1651,11 @@ export interface paths {
         /** Related products */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: components["parameters"]["LimitParam"];
+                    /** @description Cursor for pagination */
+                    cursor?: components["parameters"]["CursorParam"];
+                };
                 header?: never;
                 path: {
                     id: components["parameters"]["IdParam"];
@@ -1510,8 +1671,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            sameCategory?: components["schemas"]["Product"][];
-                            sameSeller?: components["schemas"]["Product"][];
+                            data?: components["schemas"]["ProductSummary"][];
+                            meta?: {
+                                nextCursor?: string;
+                                hasMore?: boolean;
+                            };
                         };
                     };
                 };
@@ -1536,8 +1700,9 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
+                    /** @description Cursor for pagination */
+                    cursor?: components["parameters"]["CursorParam"];
                     rating?: "all" | "1" | "2" | "3" | "4" | "5";
                 };
                 header?: never;
@@ -1556,7 +1721,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             data?: components["schemas"]["Review"][];
-                            meta?: components["schemas"]["PaginationMeta"];
+                            meta?: {
+                                nextCursor?: string;
+                                hasMore?: boolean;
+                            };
                             counts?: {
                                 [key: string]: number;
                             };
@@ -1566,7 +1734,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Leave a product review after verified purchase */
+        /** Submit a product review for moderation */
         post: {
             parameters: {
                 query?: never;
@@ -1585,7 +1753,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Review created */
+                /** @description Review accepted for moderation after delivered-purchase verification */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -1594,6 +1762,7 @@ export interface paths {
                         "application/json": components["schemas"]["Review"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
             };
         };
@@ -1626,10 +1795,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            data?: components["schemas"]["Store"][];
-                            meta?: components["schemas"]["PaginationMeta"];
-                        };
+                        "application/json": components["schemas"]["StoreSummary"][];
                     };
                 };
             };
@@ -1656,7 +1822,6 @@ export interface paths {
                     search?: components["parameters"]["SearchParam"];
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
-                    verified?: boolean;
                     location?: string;
                 };
                 header?: never;
@@ -1672,7 +1837,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: components["schemas"]["Store"][];
+                            data?: components["schemas"]["StoreSummary"][];
                             meta?: components["schemas"]["PaginationMeta"];
                         };
                     };
@@ -1737,8 +1902,9 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
+                    /** @description Cursor for pagination */
+                    cursor?: components["parameters"]["CursorParam"];
                 };
                 header?: never;
                 path: {
@@ -1755,8 +1921,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: components["schemas"]["Product"][];
-                            meta?: components["schemas"]["PaginationMeta"];
+                            data?: components["schemas"]["ProductSummary"][];
+                            meta?: {
+                                nextCursor?: string;
+                                hasMore?: boolean;
+                            };
                         };
                     };
                 };
@@ -1801,7 +1970,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             data?: components["schemas"]["Review"][];
-                            meta?: components["schemas"]["PaginationMeta"];
+                            meta?: {
+                                nextCursor?: string;
+                                hasMore?: boolean;
+                            };
                             counts?: {
                                 [key: string]: number;
                             };
@@ -1841,7 +2013,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["BuyerProfile"];
                     };
                 };
             };
@@ -1854,7 +2026,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/buyer/addresses": {
+    "/buyer/profile/addresses": {
         parameters: {
             query?: never;
             header?: never;
@@ -1917,7 +2089,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/buyer/addresses/{id}": {
+    "/buyer/profile/addresses/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1953,7 +2125,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update delivery address */
+        /** Partially update delivery address, including default selection */
         patch: {
             parameters: {
                 query?: never;
@@ -1968,7 +2140,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["Address"];
+                    "application/json": components["schemas"]["AddressUpdateRequest"];
                 };
             };
             responses: {
@@ -1980,45 +2152,6 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["Address"];
                     };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/buyer/addresses/{id}/default": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Set default delivery address */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default address updated */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -2066,7 +2199,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AddPaymentMethodRequest"];
+                    "application/json": components["schemas"]["CreatePaymentMethodRequest"];
                 };
             };
             responses: {
@@ -2078,6 +2211,70 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PaymentMethod"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/buyer/payment-methods/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a phone payment method with its verification code */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmPhonePaymentMethodRequest"];
+                };
+            };
+            responses: {
+                /** @description Phone payment method verified */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Verification code is invalid or malformed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Authentication is required or the code is invalid */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Payment method not found for the authenticated buyer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -2123,7 +2320,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update payment method */
+        /** Partially update a saved payment method, including default selection */
         patch: {
             parameters: {
                 query?: never;
@@ -2138,7 +2335,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AddPaymentMethodRequest"];
+                    "application/json": components["schemas"]["PatchPaymentMethodRequest"];
                 };
             };
             responses: {
@@ -2151,40 +2348,8 @@ export interface paths {
                         "application/json": components["schemas"]["PaymentMethod"];
                     };
                 };
-            };
-        };
-        trace?: never;
-    };
-    "/buyer/payment-methods/{id}/default": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Set default payment method */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default payment method updated */
-                204: {
+                /** @description Payment method not found for the authenticated buyer */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2251,69 +2416,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["BuyerPreferences"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/buyer/notifications/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get buyer notification preferences */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Notification preferences */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotificationPrefs"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update buyer notification preferences */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["NotificationPrefs"];
-                };
-            };
-            responses: {
-                /** @description Updated notification preferences */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotificationPrefs"];
                     };
                 };
             };
@@ -2638,20 +2740,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orders/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel eligible order */
-        post: {
+        /** Cancel an eligible order by updating its state */
+        patch: {
             parameters: {
                 query?: never;
                 header: {
@@ -2663,9 +2753,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CancelOrderRequest"];
+                };
+            };
             responses: {
-                /** @description Cancelled order */
+                /** @description Order cancelled */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2683,10 +2777,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/buyer/favorites/products": {
@@ -2830,8 +2920,13 @@ export interface paths {
     "/buyer/favorites/stores/{storeId}": {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header: {
+                /** @description CSRF token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                storeId: string;
+            };
             cookie?: never;
         };
         get?: never;
@@ -2845,7 +2940,7 @@ export interface paths {
                     "X-CSRF-Token": components["parameters"]["CsrfHeader"];
                 };
                 path: {
-                    storeId: components["parameters"]["IdParam"];
+                    storeId: string;
                 };
                 cookie?: never;
             };
@@ -2869,7 +2964,7 @@ export interface paths {
                     "X-CSRF-Token": components["parameters"]["CsrfHeader"];
                 };
                 path: {
-                    storeId: components["parameters"]["IdParam"];
+                    storeId: string;
                 };
                 cookie?: never;
             };
@@ -2912,7 +3007,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["SellerProfile"];
                     };
                 };
             };
@@ -2945,14 +3040,50 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["SellerProfile"];
                     };
                 };
             };
         };
         trace?: never;
     };
-    "/seller/business": {
+    "/seller/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List stores owned by the current seller */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller stores */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreSettings"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/store/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2975,7 +3106,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Store"];
+                        "application/json": components["schemas"]["StoreSettings"];
                     };
                 };
             };
@@ -2998,7 +3129,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["Store"];
+                    "application/json": components["schemas"]["StoreSettingUpdate"];
                 };
             };
             responses: {
@@ -3142,14 +3273,14 @@ export interface paths {
         };
         trace?: never;
     };
-    "/seller/notifications/preferences": {
+    "/seller/settings/shipping": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get seller notification preferences */
+        /** Get seller shipping and returns settings */
         get: {
             parameters: {
                 query?: never;
@@ -3159,13 +3290,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Seller notification preferences */
+                /** @description Seller shipping and returns settings */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SellerNotificationPrefs"];
+                        "application/json": components["schemas"]["SellerShippingSettings"];
                     };
                 };
             };
@@ -3175,7 +3306,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update seller notification preferences */
+        /** Update seller shipping and returns settings */
         patch: {
             parameters: {
                 query?: never;
@@ -3188,17 +3319,17 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SellerNotificationPrefs"];
+                    "application/json": components["schemas"]["SellerShippingSettings"];
                 };
             };
             responses: {
-                /** @description Updated seller notification preferences */
+                /** @description Updated seller shipping and returns settings */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SellerNotificationPrefs"];
+                        "application/json": components["schemas"]["SellerShippingSettings"];
                     };
                 };
             };
@@ -3268,42 +3399,6 @@ export interface paths {
                 };
             };
         };
-        trace?: never;
-    };
-    "/seller/balance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get seller balance */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Seller balance */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SellerBalance"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/seller/payout-methods": {
@@ -3420,7 +3515,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SellerPayoutMethodInput"];
+                    "application/json": components["schemas"]["SellerPayoutMethodUpdate"];
                 };
             };
             responses: {
@@ -3473,45 +3568,83 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/seller/payouts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get payout details */
-        get: {
+        /**
+         * Request a seller payout
+         * @description Transfer a specific amount from the seller's available balance to a selected payout method.
+         */
+        post: {
             parameters: {
                 query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["IdParam"];
+                header: {
+                    /**
+                     * @description Unique key for safely retrying a payout request. Reuse the same key when retrying the same operation.
+                     * @example 8c45a4c0-5d12-4c18-9f37-61bdb48f2f90
+                     */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 };
+                path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description ID of the seller's registered PayoutMethod
+                         * @example 550e8400-e29b-41d4-a716-446655440000
+                         */
+                        payoutMethodId: string;
+                        /**
+                         * Format: double
+                         * @description Exact payout amount in the account's currency
+                         * @example 125000
+                         */
+                        amount: number;
+                    };
+                };
+            };
             responses: {
-                /** @description Payout */
-                200: {
+                /** @description Payout request created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Payout"];
+                        "application/json": {
+                            data?: components["schemas"]["Payout"];
+                        };
                     };
+                };
+                /** @description Invalid amount, unavailable balance, or invalid payout method */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Payout method not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Insufficient available balance or conflicting payout request */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3568,8 +3701,11 @@ export interface paths {
                     search?: components["parameters"]["SearchParam"];
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
-                    storeId?: string;
-                    status?: "draft" | "active" | "inactive" | "pending" | "approved" | "rejected";
+                    LowStock?: boolean;
+                    OutOfStock?: boolean;
+                    categoryId?: string;
+                    status?: "active" | "inactive";
+                    moderationStatus?: "draft" | "pending" | "approved" | "rejected";
                 };
                 header?: never;
                 path?: never;
@@ -3584,17 +3720,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: components["schemas"]["Product"][];
+                            data?: components["schemas"]["SellerProductSummary"][];
                             meta?: components["schemas"]["PaginationMeta"];
-                            lowStock?: components["schemas"]["Product"][];
-                            outOfStock?: components["schemas"]["Product"][];
                         };
                     };
                 };
             };
         };
         put?: never;
-        /** Create product */
+        /** Create one product as a moderation draft */
         post: {
             parameters: {
                 query?: never;
@@ -3607,18 +3741,64 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ProductInput"][];
-                    "multipart/form-data": components["schemas"]["ProductInput"];
+                    "application/json": components["schemas"]["ProductInput"];
                 };
             };
             responses: {
-                /** @description Product created */
+                /** @description Product created with moderationStatus draft */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Product"][];
+                        "application/json": components["schemas"]["Product"];
+                    };
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/products/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a seller product image to persistent media storage */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: url */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Image uploaded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductImageUploadResponse"];
                     };
                 };
                 422: components["responses"]["ValidationError"];
@@ -3691,45 +3871,6 @@ export interface paths {
                 };
             };
         };
-        post?: never;
-        /** Delete seller product */
-        delete: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Product deleted */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/seller/products/{id}/duplicate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /** Duplicate seller product */
         post: {
             parameters: {
@@ -3756,13 +3897,72 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
+        /** Delete seller product */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Product deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
-        patch?: never;
+        /** Submit a seller product for moderation by updating its state */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerProductReviewUpdate"];
+                };
+            };
+            responses: {
+                /** @description Product submitted with moderationStatus pending */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Product is not in draft or rejected state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
         trace?: never;
     };
-    "/seller/inventory": {
+    "/seller/products/inventory": {
         parameters: {
             query?: never;
             header?: never;
@@ -3776,8 +3976,7 @@ export interface paths {
                     search?: components["parameters"]["SearchParam"];
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
-                    storeId?: string;
-                    status?: "in_stock" | "low_stock" | "out_of_stock";
+                    status?: "in_stock" | "low_stock" | "out_of_stock" | "critical";
                 };
                 header?: never;
                 path?: never;
@@ -3807,7 +4006,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/seller/inventory/{productId}": {
+    "/seller/products/{productId}/inventory/": {
         parameters: {
             query?: never;
             header?: never;
@@ -3863,10 +4062,12 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    search?: components["parameters"]["SearchParam"];
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
                     storeId?: string;
                     status?: components["schemas"]["OrderStatus"];
+                    customerId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3948,7 +4149,43 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update seller order status or fulfillment details */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerOrderUpdate"];
+                };
+            };
+            responses: {
+                /** @description Updated seller order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Order"];
+                    };
+                };
+                /** @description The requested order transition is not allowed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/seller/analytics": {
@@ -3963,7 +4200,7 @@ export interface paths {
             parameters: {
                 query?: {
                     storeId?: string;
-                    period?: "today" | "7d" | "30d" | "3m" | "custom";
+                    period?: "today" | "7d" | "30d" | "3m" | "12m" | "custom";
                     from?: string;
                     to?: string;
                 };
@@ -3992,56 +4229,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/seller/reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List reviews received by seller */
-        get: {
-            parameters: {
-                query?: {
-                    page?: components["parameters"]["PageParam"];
-                    limit?: components["parameters"]["LimitParam"];
-                    storeId?: string;
-                    rating?: number;
-                    replied?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Seller reviews */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data?: components["schemas"]["Review"][];
-                            meta?: components["schemas"]["PaginationMeta"];
-                            averageRating?: number;
-                            ratingBreakdown?: {
-                                [key: string]: number;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/seller/reviews/{id}/reply": {
+    "/seller/products/{productId}/reviews/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4060,6 +4248,7 @@ export interface paths {
                 };
                 path: {
                     id: components["parameters"]["IdParam"];
+                    productId: string;
                 };
                 cookie?: never;
             };
@@ -4096,11 +4285,7 @@ export interface paths {
         /** List seller promotions */
         get: {
             parameters: {
-                query?: {
-                    page?: components["parameters"]["PageParam"];
-                    limit?: components["parameters"]["LimitParam"];
-                    storeId?: string;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -4115,7 +4300,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             data?: components["schemas"]["Promotion"][];
-                            meta?: components["schemas"]["PaginationMeta"];
                         };
                     };
                 };
@@ -4224,7 +4408,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/seller/customers": {
+    "/seller/followers": {
         parameters: {
             query?: never;
             header?: never;
@@ -4239,7 +4423,10 @@ export interface paths {
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
                     storeId?: string;
+                    /** @description Filter customers by seller-defined purchase segment. */
+                    segment?: "vip" | "frequent" | "new";
                     sort?: "totalSpent" | "orders" | "lastOrder";
+                    status?: "active" | "inactive";
                 };
                 header?: never;
                 path?: never;
@@ -4257,9 +4444,11 @@ export interface paths {
                             data?: components["schemas"]["Customer"][];
                             meta?: components["schemas"]["PaginationMeta"];
                             summary?: {
-                                totalCustomers?: number;
-                                repeatBuyersPct?: number;
-                                avgOrderValue?: number;
+                                totalFollowers: number;
+                                activeFollowers: number;
+                                totalSpent: number;
+                                repeatBuyersPct: number;
+                                avgOrderValue: number;
                             };
                         };
                     };
@@ -4274,32 +4463,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/profile": {
+    "/seller/followers/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get admin profile */
+        /** Get seller customer details */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Admin profile */
+                /** @description Seller customer details */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AdminProfile"];
+                        "application/json": components["schemas"]["Customer"];
                     };
                 };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -4307,123 +4499,39 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update admin profile */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProfileUpdateRequest"];
-                };
-            };
-            responses: {
-                /** @description Updated admin profile */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AdminProfile"];
-                    };
-                };
-            };
-        };
+        patch?: never;
         trace?: never;
     };
-    "/admin/settings": {
+    "/seller/deliveries": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get personal admin settings */
+        /** List deliveries for the seller's orders */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    search?: components["parameters"]["SearchParam"];
+                    page?: components["parameters"]["PageParam"];
+                    limit?: components["parameters"]["LimitParam"];
+                    status?: components["schemas"]["SellerDeliveryStatus"];
+                    sortBy?: "updatedAt" | "eta" | "status";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Admin settings */
+                /** @description Seller deliveries and tracking summary */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AdminSettings"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update personal admin settings */
-        patch: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["AdminSettings"];
-                };
-            };
-            responses: {
-                /** @description Updated admin settings */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AdminSettings"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/admin/security": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get admin security settings */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Admin security */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SecuritySettings"];
+                        "application/json": components["schemas"]["SellerDeliveryList"];
                     };
                 };
             };
@@ -4436,14 +4544,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/notifications/preferences": {
+    "/seller/deliveries/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get admin notification preferences */
+        /** Get delivery tracking details for a seller order */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller delivery tracking details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerDelivery"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the current seller subscription */
         get: {
             parameters: {
                 query?: never;
@@ -4453,13 +4600,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Notification preferences */
+                /** @description Current subscription, including free-plan state */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AdminNotificationPrefs"];
+                        "application/json": components["schemas"]["SellerSubscription"];
                     };
                 };
             };
@@ -4469,7 +4616,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update admin notification preferences */
+        /** Update the seller subscription plan or cancellation state */
         patch: {
             parameters: {
                 query?: never;
@@ -4482,17 +4629,694 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AdminNotificationPrefs"];
+                    "application/json": components["schemas"]["SellerSubscriptionUpdateRequest"];
                 };
             };
             responses: {
-                /** @description Updated notification preferences */
+                /** @description Updated seller subscription */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AdminNotificationPrefs"];
+                        "application/json": components["schemas"]["SellerSubscription"];
+                    };
+                };
+                /** @description Plan change cannot be applied in the current subscription state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/seller/subscription/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List plans available to the seller */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Available seller plans */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerSubscriptionPlan"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/subscription/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start checkout for a paid seller plan */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerSubscriptionChange"];
+                };
+            };
+            responses: {
+                /** @description Subscription checkout created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SubscriptionCheckout"];
+                    };
+                };
+                /** @description Checkout is not available for the current subscription */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a message to the seller AI assistant */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerAIChatRequest"];
+                };
+            };
+            responses: {
+                /** @description Assistant response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerAIChatResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List seller automation workflows */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["PageParam"];
+                    limit?: components["parameters"]["LimitParam"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller automation workflows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["SellerAutomation"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a seller automation workflow */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerAutomationInput"];
+                };
+            };
+            responses: {
+                /** @description Automation workflow created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerAutomation"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/automations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a seller automation workflow */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Automation workflow deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update a seller automation workflow */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerAutomationInput"];
+                };
+            };
+            responses: {
+                /** @description Updated automation workflow */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerAutomation"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/seller/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List seller team members */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller team members */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerTeamMember"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Invite a seller team member */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerTeamInvite"];
+                };
+            };
+            responses: {
+                /** @description Team invitation created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerTeamMember"];
+                    };
+                };
+                /** @description User is already a member or has a pending invitation */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/team/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a seller team member */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Team member removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List seller API key metadata
+         * @description Secret key material is returned only once when a key is created or rotated.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller API keys */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerApiKey"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Rotate the seller API key */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description New API key generated; secret shown only in this response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerApiKeySecret"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List seller webhooks */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller webhooks */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerWebhook"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Register a seller webhook */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerWebhookInput"];
+                };
+            };
+            responses: {
+                /** @description Seller webhook created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerWebhook"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a seller webhook */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller webhook deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update a seller webhook */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerWebhookInput"];
+                };
+            };
+            responses: {
+                /** @description Updated seller webhook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerWebhook"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/seller/webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test event to a seller webhook */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Test delivery queued */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seller/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get seller channel integrations */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seller channel integrations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerIntegrations"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update seller channel integrations */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description CSRF token returned by GET /auth/csrf. */
+                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SellerIntegrations"];
+                };
+            };
+            responses: {
+                /** @description Updated seller channel integrations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SellerIntegrations"];
                     };
                 };
             };
@@ -4605,6 +5429,12 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["User"][];
                             meta?: components["schemas"]["PaginationMeta"];
+                            counts?: {
+                                all?: number;
+                                buyer?: number;
+                                seller?: number;
+                                admin?: number;
+                            };
                         };
                     };
                 };
@@ -4650,27 +5480,8 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Suspend or reactivate user */
-        patch: {
+        /** Delete user */
+        delete: {
             parameters: {
                 query?: never;
                 header: {
@@ -4684,21 +5495,160 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": "active" | "suspended";
+                    "application/json": {
+                        /**
+                         * @description Reason for deleting the user account
+                         * @example User requested account deletion.
+                         */
+                        reason: string;
+                    };
                 };
             };
             responses: {
-                /** @description User status updated */
+                /** @description User deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List platform stores */
+        get: {
+            parameters: {
+                query?: {
+                    search?: components["parameters"]["SearchParam"];
+                    page?: components["parameters"]["PageParam"];
+                    limit?: components["parameters"]["LimitParam"];
+                    rating?: "all" | "5" | "4" | "3";
+                    products?: "all" | "small" | "medium" | "large";
+                    followers?: "all" | "small" | "medium" | "large";
+                    revenue?: "all" | "low" | "medium" | "high";
+                    location?: string;
+                    verified?: "all" | "verified" | "unverified";
+                    year?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Platform stores */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": {
+                            data: components["schemas"]["AdminStore"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
                     };
                 };
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get platform store details */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Platform store details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStore"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stores/{id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List orders for a platform store */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["PageParam"];
+                    limit?: components["parameters"]["LimitParam"];
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["IdParam"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Store orders */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Order"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/sellers/applications": {
@@ -4731,6 +5681,16 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["SellerApplication"][];
                             meta?: components["schemas"]["PaginationMeta"];
+                            counts?: {
+                                /** @example 120 */
+                                all?: number;
+                                /** @example 45 */
+                                pending?: number;
+                                /** @example 60 */
+                                approved?: number;
+                                /** @example 15 */
+                                rejected?: number;
+                            };
                         };
                     };
                 };
@@ -4826,6 +5786,8 @@ export interface paths {
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
                     status?: "all" | "approved" | "pending" | "rejected" | "inactive";
+                    sortBy?: "price" | "status" | "submitted";
+                    sortDirection?: "asc" | "desc";
                 };
                 header?: never;
                 path?: never;
@@ -4843,7 +5805,10 @@ export interface paths {
                             data?: components["schemas"]["Product"][];
                             meta?: components["schemas"]["PaginationMeta"];
                             counts?: {
-                                [key: string]: number;
+                                all?: number;
+                                approved?: number;
+                                pending?: number;
+                                rejected?: number;
                             };
                         };
                     };
@@ -4865,7 +5830,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get CSRF token */
+        /**
+         * Get CSRF token for a verification session
+         * @description Returns the CSRF token associated with the verification_token cookie issued by registration, verification-code requests, or password-reset requests.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -4884,6 +5852,47 @@ export interface paths {
                         "application/json": components["schemas"]["CsrfToken"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/access/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get CSRF token for an authenticated access session
+         * @description Returns the CSRF token required by authenticated account and sudo-mode actions.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSRF token */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CsrfToken"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -5052,22 +6061,6 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/orders/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
         /** Update delivery status */
         patch: {
             parameters: {
@@ -5098,51 +6091,6 @@ export interface paths {
                 };
             };
         };
-        trace?: never;
-    };
-    "/delivery/orders/{id}/location": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Publish the current GPS location for a delivery */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description CSRF token returned by GET /auth/csrf. */
-                    "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                };
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["DeliveryLocationUpdate"];
-                };
-            };
-            responses: {
-                /** @description Updated tracking point */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TrackingPoint"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/delivery/orders/{id}/events": {
@@ -5261,22 +6209,6 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/agents/me/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
         /** Set delivery-agent availability */
         patch: {
             parameters: {
@@ -5336,44 +6268,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["DeliveryTracking"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orders/{id}/tracking/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Subscribe to live order tracking using Server-Sent Events (SSE) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Live SSE stream. Each event contains an OrderTrackingStreamEvent JSON payload. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/event-stream": string;
                     };
                 };
             };
@@ -5460,22 +6354,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/moderator/products/{id}/moderation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         put?: never;
         post?: never;
         delete?: never;
@@ -5591,22 +6469,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/moderator/inventory/{productId}/audit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         put?: never;
         /** Record a physical inventory count; does not delete the product */
         post: {
@@ -5828,6 +6690,9 @@ export interface paths {
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
                     status?: components["schemas"]["OrderStatus"];
+                    paymentMethod?: "mvola" | "orange_money" | "card" | "cod";
+                    sortAmount?: "asc" | "desc";
+                    sortDate?: "asc" | "desc";
                     deliveryStatus?: components["schemas"]["DeliveryStatus"];
                     sellerId?: string;
                     buyerId?: string;
@@ -5848,6 +6713,17 @@ export interface paths {
                         "application/json": {
                             data: components["schemas"]["Order"][];
                             meta: components["schemas"]["PaginationMeta"];
+                            counts?: {
+                                all?: number;
+                                pending?: number;
+                                confirmed?: number;
+                                processing?: number;
+                                preparing?: number;
+                                shipped?: number;
+                                delivered?: number;
+                                cancelled?: number;
+                                totalPrice?: number;
+                            };
                         };
                     };
                 };
@@ -5891,22 +6767,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/orders/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         put?: never;
         post?: never;
         delete?: never;
@@ -6070,44 +6930,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/orders/{id}/tracking/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Subscribe to live order tracking using SSE */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["IdParam"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Live SSE tracking stream. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/event-stream": string;
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/payments/transactions": {
         parameters: {
             query?: never;
@@ -6123,6 +6945,7 @@ export interface paths {
                     page?: components["parameters"]["PageParam"];
                     limit?: components["parameters"]["LimitParam"];
                     status?: "completed" | "pending" | "failed" | "refunded";
+                    method?: "mvola" | "orange_money" | "card" | "cod";
                     dateFrom?: components["parameters"]["DateFromParam"];
                     dateTo?: components["parameters"]["DateToParam"];
                 };
@@ -6184,22 +7007,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/payments/transactions/{id}/refund": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         put?: never;
         /** Refund a platform transaction */
         post: {
@@ -6306,22 +7113,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/products/{id}/moderation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         put?: never;
         post?: never;
         delete?: never;
@@ -6576,23 +7367,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/promotions/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Enable or disable a promotion */
+        /** Enable or disable a promotion by updating its state */
         patch: {
             parameters: {
                 query?: never;
@@ -6614,7 +7389,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Promotion updated */
+                /** @description Promotion status updated */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6623,6 +7398,7 @@ export interface paths {
                         "application/json": components["schemas"]["Promotion"];
                     };
                 };
+                404: components["responses"]["NotFound"];
             };
         };
         trace?: never;
@@ -6671,7 +7447,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/reviews/{id}/status": {
+    "/admin/reviews/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6986,22 +7762,6 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/admins/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
         /** Suspend or reactivate an administrative account */
         patch: {
             parameters: {
@@ -7131,6 +7891,42 @@ export interface components {
         UserRole: "buyer" | "seller" | "admin";
         /** @enum {string} */
         UserStatus: "active" | "suspended";
+        AuthMe: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: email */
+            email: string | null;
+            phone: string | null;
+            role: components["schemas"]["UserRole"];
+            status: components["schemas"]["UserStatus"];
+            adminRole: components["schemas"]["AdminRole"];
+            emailVerified: boolean;
+            phoneVerified: boolean;
+        };
+        AuthLoginUser: {
+            /** Format: uuid */
+            id: string;
+            firstName: string;
+            lastName: string;
+            /** Format: email */
+            email: string | null;
+            phone: string | null;
+            role: components["schemas"]["UserRole"];
+            status: components["schemas"]["UserStatus"];
+            adminRole: components["schemas"]["AdminRole"];
+            emailVerified: boolean;
+            phoneVerified: boolean;
+            /** Format: email */
+            pendingEmail: string | null;
+            pendingPhone: string | null;
+            /** Format: date-time */
+            lastLoginAt: string;
+            lastLoginIp: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         /** @enum {string} */
         AdminRole: "super_admin" | "admin" | "moderator" | "delivery";
         /** @enum {string} */
@@ -7158,6 +7954,20 @@ export interface components {
             /** @default false */
             isDefault: boolean;
         };
+        AddressUpdateRequest: {
+            label?: string;
+            recipientName?: string;
+            phone?: string;
+            street?: string;
+            district?: string;
+            city?: string;
+            region?: string;
+            postalCode?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            instructions?: string;
+            isDefault?: boolean;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -7176,35 +7986,45 @@ export interface components {
             /** @default false */
             phoneVerified: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+            lastLoginIp?: string | null;
             /** Format: date-time */
             lastLoginAt?: string | null;
             addresses?: components["schemas"]["Address"][];
         };
+        BuyerProfile: components["schemas"]["User"] & components["schemas"]["BuyerPreferences"] & {
+            /** @description Buyer order count; returned for buyer accounts. */
+            ordersCount?: number | null;
+        };
+        SellerProfile: components["schemas"]["User"] & components["schemas"]["SellerSettings"];
         ProfileUpdateRequest: {
             firstName?: string;
             lastName?: string;
             phone?: string;
-            avatarUrl?: string;
+            /** Format: email */
+            email?: string;
+            /** Format: password */
+            password?: string;
         };
-        AdminProfile: components["schemas"]["User"] & {
-            adminRole?: components["schemas"]["AdminRole"];
-            lastLoginIp?: string | null;
-        };
-        /** @description Public registration. Creates a buyer account only; seller onboarding uses /auth/register/seller and admin accounts use /admin/admins. */
+        AdminProfile: components["schemas"]["User"] & components["schemas"]["AdminRole"];
+        /** @description Public registration. Creates a buyer account only. Exactly one contact method must be provided: email or phone. Seller onboarding uses /auth/register/seller. Admin accounts are created through /admin/admins. */
         RegisterRequest: {
             firstName: string;
             lastName: string;
-            /** Format: email */
-            email: string;
             /** Format: password */
             password: string;
-        };
-        LoginRequest: {
             /** Format: email */
-            email: string;
+            email?: string;
+            phone?: string;
+        } & (unknown | unknown);
+        LoginRequest: {
+            /**
+             * @description Account email address or phone number in international format.
+             * @example +261340000000
+             */
+            identifier: string;
             /** Format: password */
             password: string;
             /** @default false */
@@ -7217,14 +8037,17 @@ export interface components {
             newPassword: string;
         };
         ForgotPasswordRequest: {
-            /** Format: email */
-            email: string;
+            /** @description Email or phone number of the account to reset password for. */
+            identifier: string;
+            /** @enum {string} */
+            method?: "email" | "phone" | "totp" | "recovery_code";
         };
-        ChangeEmailRequest: {
-            /** Format: email */
-            newEmail: string;
+        PasswordResetRequest: {
             /** Format: password */
-            password: string;
+            newPassword: string;
+            code: string;
+            /** @enum {string} */
+            channel: "email" | "phone" | "totp" | "recovery_code";
         };
         VerificationCodeRequest: {
             code: string;
@@ -7255,7 +8078,7 @@ export interface components {
         TwoFactorSetup: {
             secret?: string;
             otpauthUrl?: string;
-            qrCodeUrl?: string;
+            qrCode?: string;
         };
         RecoveryCodes: {
             codes?: string[];
@@ -7301,11 +8124,6 @@ export interface components {
             push: boolean;
             /** @default false */
             sms: boolean;
-            /**
-             * @default monthly
-             * @enum {string}
-             */
-            frequency: "monthly" | "daily" | "weekly";
         };
         Notification: {
             /** Format: uuid */
@@ -7330,12 +8148,59 @@ export interface components {
             parentId?: string | null;
             children?: components["schemas"]["Category"][];
         };
+        CategoryAttribute: {
+            /** @description Exact key sent in Product.specs */
+            key: string;
+            label: string;
+            required: boolean;
+        };
+        CategoryDetails: components["schemas"]["Category"] & {
+            attributes: components["schemas"]["CategoryAttribute"][];
+        };
+        /** @description Product specifications keyed by the exact keys defined in the selected category's CategorySpec. Values must match the corresponding spec type. */
         ProductSpecs: {
-            [key: string]: string;
+            [key: string]: string | number | boolean | string[];
+        };
+        ProductImage: {
+            /** @description Firebase Storage full path of the image */
+            path: string;
+            /** @default false */
+            isDefault: boolean;
+        };
+        ProductImageUploadResponse: {
+            /** @description Firebase Storage full path of the uploaded image */
+            path: string;
+            /** @default false */
+            isDefault: boolean;
         };
         ProductVariant: {
             name?: string;
             values?: string[];
+        };
+        ProductBuyer: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            brand?: string | null;
+            description?: string;
+            /** Format: double */
+            price: number;
+            rating: number;
+            reviewsCount: number;
+            /** Format: uuid */
+            storeId: string;
+            storeName: string;
+            /** Format: uuid */
+            categoryId: string;
+            categoryName: string;
+            images: components["schemas"]["ProductImage"][];
+            stock: number;
+            sku?: string;
+            tags?: string[];
+            specs?: components["schemas"]["ProductSpecs"];
+            variants?: components["schemas"]["ProductVariant"][];
+            /** Format: date-time */
+            createdAt?: string;
         };
         Product: {
             /** Format: uuid */
@@ -7355,18 +8220,14 @@ export interface components {
             categoryName?: string;
             /** @default 10 */
             lowStockThreshold: number;
-            images?: {
-                url?: string;
-                /** @default false */
-                isDefault: boolean;
-            }[];
+            images?: components["schemas"]["ProductImage"][];
             stock: number;
             sku?: string;
             tags?: string[];
             specs?: components["schemas"]["ProductSpecs"];
             variants?: components["schemas"]["ProductVariant"][];
-            /** @enum {string} */
-            status?: "draft" | "pending" | "approved" | "rejected";
+            status?: components["schemas"]["ProductStatus"];
+            moderationStatus?: components["schemas"]["ProductModerationStatus"];
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -7378,25 +8239,67 @@ export interface components {
             /** @default 0 */
             wishlistCount: number;
         };
+        /** @enum {string} */
+        ProductModerationStatus: "draft" | "pending" | "approved" | "rejected";
+        /** @enum {string} */
+        ProductStatus: "active" | "inactive";
+        ProductSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            brand?: string | null;
+            /** Format: double */
+            price: number;
+            /** Format: double */
+            rating: number;
+            reviewsCount: number;
+            /** Format: uuid */
+            storeId: string;
+            /** Format: uuid */
+            categoryId: string;
+            status: components["schemas"]["ProductStatus"];
+            images: string;
+            /** Format: date-time */
+            createdAt?: string;
+            tags?: string[];
+        };
+        SellerProductSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            brand?: string | null;
+            /** Format: double */
+            price: number;
+            /** Format: double */
+            rating: number;
+            reviewsCount: number;
+            /** Format: uuid */
+            categoryId: string;
+            status: components["schemas"]["ProductStatus"];
+            moderationStatus?: components["schemas"]["ProductModerationStatus"];
+            images: string;
+            /** Format: date-time */
+            createdAt?: string;
+            tags?: string[];
+        };
+        /** @description New seller products are created as moderation drafts. Submit a draft for review by PATCHing its resource with moderationStatus pending. */
         ProductInput: {
             name: string;
+            storeName: string;
+            categoryName: string;
             description?: string;
             brand?: string | null;
             /** Format: uuid */
             categoryId: string;
             tags?: string[];
-            images?: string[];
+            images?: components["schemas"]["ProductImage"][];
             price: number;
             stock: number;
             specs?: components["schemas"]["ProductSpecs"];
             variants?: components["schemas"]["ProductVariant"][];
-            /**
-             * @default draft
-             * @enum {string}
-             */
-            status: "active" | "draft" | "inactive";
+            /** @default inactive */
+            status: components["schemas"]["ProductStatus"];
         };
-        SellerProfile: components["schemas"]["User"] & Record<string, never>;
         Store: {
             /** Format: uuid */
             id?: string;
@@ -7415,13 +8318,24 @@ export interface components {
             followersCount?: number;
             description?: string | null;
             isOpen?: boolean;
-            isFollowedByCurrentUser?: boolean;
+            isFollowedByCurrentUser?: boolean | null;
             contact?: {
                 phone?: string | null;
                 /** Format: email */
                 email?: string | null;
                 website?: string | null;
             };
+        };
+        StoreSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            logoUrl: string | null;
+            verified: boolean;
+            rating: number;
+            reviewsCount: number;
+            productsCount: number;
         };
         BusinessHours: {
             [key: string]: {
@@ -7450,6 +8364,10 @@ export interface components {
             phone?: string;
             /** Format: email */
             email?: string;
+            /** @enum {string|null} */
+            businessType?: "individual" | "company" | null;
+            taxId?: string | null;
+            registrationNumber?: string | null;
             vacationMode?: boolean;
             businessHours?: components["schemas"]["BusinessHours"];
             socialLinks?: {
@@ -7458,6 +8376,24 @@ export interface components {
                 website?: string | null;
             };
             policies?: components["schemas"]["StorePolicies"];
+        };
+        StoreSettingUpdate: {
+            name?: string;
+            slug?: string;
+            description?: string;
+            logoUrl?: string | null;
+            coverUrl?: string | null;
+            location?: string;
+            phone?: string;
+            /** Format: email */
+            email?: string;
+            vacationMode?: boolean;
+            businessHours?: components["schemas"]["BusinessHours"];
+            socialLinks?: {
+                facebook?: string | null;
+                instagram?: string | null;
+                website?: string | null;
+            };
         };
         Review: {
             /** Format: uuid */
@@ -7478,11 +8414,11 @@ export interface components {
             reply?: string | null;
             /** Format: date-time */
             replyDate?: string | null;
-            productImage?: string | null;
+            productImage?: string;
             verifiedPurchase?: boolean;
             helpfulCount?: number;
             /** @enum {string} */
-            status?: "published" | "hidden" | "pending";
+            status?: "published" | "hidden" | "pending" | "rejected";
         };
         ReviewInput: {
             rating: number;
@@ -7500,27 +8436,47 @@ export interface components {
         };
         PaymentMethod: {
             /** Format: uuid */
-            id?: string;
-            /** @enum {string} */
-            type?: "card" | "mvola" | "orange_money";
-            provider?: string | null;
-            label?: string | null;
-            last4?: string | null;
-            phone?: string | null;
-            isDefault?: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            verified?: boolean;
-            expired?: boolean;
-        };
-        AddPaymentMethodRequest: {
+            id: string;
             /** @enum {string} */
             type: "card" | "mvola" | "orange_money";
-            /** @description Payment provider token. Never send raw card data to Nova Market. */
-            token?: string | null;
+            provider?: string | null;
+            label?: string | null;
+            brand?: string | null;
+            last4?: string | null;
+            expMonth?: number | null;
+            expYear?: number | null;
+            phone?: string | null;
+            isDefault: boolean;
+            verified: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        } | {
+            /** @enum {unknown} */
+            type?: "card";
+        } | {
+            /** @enum {unknown} */
+            type?: "mvola" | "orange_money";
+        };
+        CreatePaymentMethodRequest: {
+            /** @enum {string} */
+            type: "card" | "mvola" | "orange_money";
+            label?: string | null;
+            provider?: string | null;
+            /** @description Payment provider ID. Never send raw card data. */
+            providerPaymentMethodId?: string | null;
             phone?: string | null;
             /** @default false */
             isDefault: boolean;
+        };
+        ConfirmPhonePaymentMethodRequest: {
+            code: string;
+        };
+        PatchPaymentMethodRequest: {
+            label?: string | null;
+            phone?: string | null;
+            isDefault?: boolean;
         };
         CartItem: {
             /** Format: uuid */
@@ -7561,7 +8517,7 @@ export interface components {
             sellerName?: string;
         };
         /** @enum {string} */
-        OrderStatus: "pending" | "confirmed" | "processing" | "preparing" | "delivered" | "cancelled";
+        OrderStatus: "pending" | "confirmed" | "out_of_delivery" | "delivered" | "cancelled";
         /** @enum {string} */
         PaymentStatus: "pending" | "paid" | "failed" | "refunded" | "partially_refunded";
         Order: {
@@ -7585,10 +8541,14 @@ export interface components {
             /** @enum {string} */
             paymentMethod?: "mvola" | "orange_money" | "card" | "cod";
             paymentStatus?: components["schemas"]["PaymentStatus"];
+            paymentAction?: {
+                redirectUrl?: string | null;
+                clientSecret?: string | null;
+            } | null;
             address?: components["schemas"]["Address"];
             tracking?: components["schemas"]["TrackingPoint"][];
             /** Format: date-time */
-            estimatedDelivery?: string | null;
+            estimatedDelivery?: string;
             note?: string | null;
             /** Format: date-time */
             createdAt?: string;
@@ -7612,6 +8572,9 @@ export interface components {
             paymentPhoneNumber?: string | null;
             note?: string | null;
         };
+        CancelOrderRequest: {
+            cancelReason?: string | null;
+        };
         OrderStatusUpdate: {
             status: components["schemas"]["OrderStatus"];
             tracking?: string | null;
@@ -7628,9 +8591,30 @@ export interface components {
             uploadedAt?: string;
             rejectionReason?: string | null;
         };
+        SellerApplicationRequest: {
+            comments?: string;
+            store: {
+                location: string;
+                storeName?: string;
+                /** @enum {string} */
+                businessType: "individual" | "company";
+                taxId?: string;
+                registrationNumber?: string;
+                documents: {
+                    /** @enum {string} */
+                    type: "identity" | "business_registration" | "tax_document" | "bank_account";
+                    /** Format: uri */
+                    fileUrl: string;
+                }[];
+            };
+        };
         SellerApplication: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicantUserId: string;
             /** @enum {string} */
-            status?: "not_submitted" | "pending" | "approved" | "rejected";
+            status: "pending" | "approved" | "rejected";
             /** Format: date-time */
             submittedAt?: string | null;
             /** Format: date-time */
@@ -7677,19 +8661,29 @@ export interface components {
             email: boolean;
             /** @default true */
             push: boolean;
+            /** @default true */
+            webPush: boolean;
             /** @default false */
             sms: boolean;
+            /** @default true */
+            returnRequests: boolean;
+            /** @default true */
+            payouts: boolean;
+            /** @default true */
+            customerMessages: boolean;
+            /** @example 09:00 */
+            digestTime?: string | null;
+            /** @example 22:00 */
+            doNotDisturbEnd?: string | null;
         };
         SellerSettings: {
             theme?: components["schemas"]["Theme"];
             lang?: components["schemas"]["Lang"];
             notifications?: components["schemas"]["SellerNotificationPrefs"];
-        };
-        SellerBalance: {
-            available?: number;
-            pending?: number;
-            totalEarned?: number;
-            totalPaidOut?: number;
+            timezone?: string | null;
+            /** @enum {string|null} */
+            dateFormat?: "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD" | null;
+            analyticsConsent?: boolean;
         };
         SellerPayoutMethod: {
             /** Format: uuid */
@@ -7705,10 +8699,16 @@ export interface components {
         SellerPayoutMethodInput: {
             /** @enum {string} */
             type: "mvola" | "orange_money" | "bank_account";
-            accountName: string;
+            label?: string | null;
             account: string;
             /** @default false */
             isDefault: boolean;
+        };
+        SellerPayoutMethodUpdate: {
+            label?: string | null;
+            /** @default true */
+            verify: boolean;
+            isDefault?: boolean;
         };
         Payout: {
             /** Format: uuid */
@@ -7716,6 +8716,7 @@ export interface components {
             amount?: number;
             /** @enum {string} */
             status?: "pending" | "processing" | "completed" | "failed" | "cancelled";
+            newBalance?: number;
             method?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -7760,7 +8761,7 @@ export interface components {
             available?: number;
             threshold?: number;
             /** @enum {string} */
-            status?: "in_stock" | "low_stock" | "out_of_stock";
+            status?: "in_stock" | "low_stock" | "out_of_stock" | "critical";
         };
         InventoryUpdate: {
             stock?: number;
@@ -7792,12 +8793,13 @@ export interface components {
             id?: string;
             /** Format: uuid */
             storeId?: string;
+            storeName?: string;
             name?: string;
             /** @enum {string} */
             type?: "percentage" | "fixed";
             discount?: number;
+            description?: string | null;
             productIds?: string[];
-            productsCount?: number;
             /** Format: date */
             startDate?: string;
             /** Format: date */
@@ -7814,13 +8816,19 @@ export interface components {
         PromotionInput: {
             name: string;
             /** @enum {string} */
-            type: "percentage" | "fixed";
+            discountType?: "percent" | "fixed";
             discount: number;
+            code?: string | null;
             productIds?: string[];
             /** Format: date */
             startDate: string;
             /** Format: date */
             endDate: string;
+            minimumOrderAmount?: number | null;
+            maximumDiscount?: number | null;
+            usageLimit?: number | null;
+            /** @default false */
+            isAutomatic: boolean;
         };
         Customer: {
             /** Format: uuid */
@@ -7828,6 +8836,7 @@ export interface components {
             name?: string;
             /** Format: email */
             email?: string;
+            phone?: string | null;
             avatarInitial?: string;
             ordersCount?: number;
             totalSpent?: number;
@@ -7835,6 +8844,276 @@ export interface components {
             lastOrderDate?: string | null;
             /** @enum {string} */
             status?: "active" | "inactive";
+            city?: string | null;
+            district?: string | null;
+        };
+        SellerOrderUpdate: {
+            /** @enum {string} */
+            status?: "confirmed" | "processing" | "shipped" | "delivered" | "cancelled";
+            tracking?: string | null;
+        };
+        /** @enum {string} */
+        SellerDeliveryStatus: "awaiting_dispatch" | "in_transit" | "delayed" | "delivered";
+        SellerDeliveryEvent: {
+            id: string;
+            /** @enum {string} */
+            type: "dispatch" | "location" | "delay" | "arrival" | "delivered";
+            description: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SellerDelivery: {
+            id: string;
+            orderId: string;
+            orderReference: string;
+            status: components["schemas"]["SellerDeliveryStatus"];
+            coordinates: components["schemas"]["SellerCoordinates"];
+            initialCoordinates: components["schemas"]["SellerCoordinates"];
+            targetCoordinates: components["schemas"]["SellerCoordinates"];
+            heading?: number;
+            destination: {
+                recipientName: string;
+                phone: string;
+                street: string;
+                district: string;
+                city: string;
+                postalCode?: string;
+                instructions?: string;
+            };
+            driver?: {
+                id: string;
+                name: string;
+                phone: string;
+                /** @enum {string} */
+                vehicleType: "motorcycle" | "van" | "truck" | "bicycle";
+                vehiclePlate?: string;
+                rating: number;
+                /** Format: uri */
+                avatarUrl?: string;
+            } | null;
+            items: {
+                id: string;
+                name: string;
+                qty: number;
+                price: number;
+                /** Format: uri */
+                image?: string;
+            }[];
+            totalAmount: number;
+            /** @enum {string} */
+            paymentMethod: "mvola" | "orange_money" | "card" | "cod";
+            /** @enum {string} */
+            deliveryMethod: "express" | "standard";
+            /** Format: date-time */
+            dispatchedAt?: string;
+            /** Format: date-time */
+            eta?: string | null;
+            /** Format: date-time */
+            estimatedArrival?: string | null;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            lastUpdate: string;
+            timeline: {
+                status: components["schemas"]["SellerDeliveryStatus"] | "order_created";
+                /** Format: date-time */
+                timestamp: string;
+                label: string;
+                description?: string;
+                location?: string;
+            }[];
+            isDelayed: boolean;
+            delayReason?: string;
+            events?: components["schemas"]["SellerDeliveryEvent"][];
+        };
+        SellerCoordinates: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+        };
+        SellerDeliverySummary: {
+            totalActive: number;
+            awaitingDispatch: number;
+            inTransit: number;
+            deliveredToday: number;
+            delayed: number;
+        };
+        SellerDeliveryList: {
+            data: components["schemas"]["SellerDelivery"][];
+            meta: components["schemas"]["PaginationMeta"];
+            summary: components["schemas"]["SellerDeliverySummary"];
+        };
+        SellerSubscriptionPlan: {
+            id: string;
+            name: string;
+            price: number;
+            /** @example MGA */
+            currency: string;
+            /** @enum {string|null} */
+            billingInterval?: "monthly" | "yearly" | null;
+            features?: string[];
+        };
+        SellerSubscription: {
+            planId: string;
+            planName?: string;
+            /** @enum {string} */
+            status: "active" | "trialing" | "past_due" | "cancelled" | "free";
+            /** @enum {string|null} */
+            billingInterval?: "monthly" | "yearly" | null;
+            /** Format: date-time */
+            currentPeriodEnd?: string | null;
+            /** @default false */
+            cancelAtPeriodEnd: boolean;
+        };
+        SellerSubscriptionChange: {
+            planId: string;
+            /** @enum {string} */
+            billingInterval?: "monthly" | "yearly";
+        };
+        SellerSubscriptionUpdateRequest: {
+            planId: string;
+            /** @enum {string} */
+            billingInterval?: "monthly" | "yearly";
+        } | {
+            /** @enum {boolean} */
+            cancelAtPeriodEnd: true;
+        };
+        SellerProductReviewUpdate: {
+            /** @enum {string} */
+            moderationStatus: "pending";
+        };
+        SubscriptionCheckout: {
+            /** Format: uri */
+            checkoutUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        SellerAIChatRequest: {
+            messages: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                content: string;
+            }[];
+            templateId?: string | null;
+        };
+        SellerAIChatResponse: {
+            /** @enum {string} */
+            role: "assistant";
+            content: string;
+        };
+        ProductStudioAIRequest: {
+            model?: string | null;
+            system: string;
+            messages: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                content: string;
+                attachments?: components["schemas"]["ProductStudioAIAttachment"][];
+            }[];
+            maxTokens?: number | null;
+            stream: boolean;
+        };
+        ProductStudioAIAttachment: {
+            name: string;
+            /** @enum {string} */
+            mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+            /** Format: data-url */
+            dataUrl: string;
+        };
+        ProductStudioAIResponse: {
+            content?: string;
+            finishReason?: string | null;
+        };
+        SellerAutomation: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description?: string | null;
+            /** @enum {string} */
+            trigger: "low-stock" | "out-of-stock" | "delivery";
+            /** @enum {string} */
+            action: "notify" | "restock";
+            /** @enum {string} */
+            status: "active" | "inactive" | "draft";
+            plan?: string | null;
+        };
+        SellerAutomationInput: {
+            name: string;
+            description?: string | null;
+            /** @enum {string} */
+            trigger: "low-stock" | "out-of-stock" | "delivery";
+            /** @enum {string} */
+            action: "notify" | "restock";
+            /** @enum {string} */
+            status?: "active" | "inactive" | "draft";
+            plan?: string | null;
+        };
+        /** @enum {string} */
+        SellerTeamRole: "manager" | "packer" | "accountant";
+        SellerTeamMember: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            name?: string | null;
+            role: components["schemas"]["SellerTeamRole"];
+            /** @enum {string} */
+            status: "invited" | "active";
+            /** Format: date-time */
+            invitedAt?: string | null;
+        };
+        SellerTeamInvite: {
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["SellerTeamRole"];
+        };
+        SellerApiKey: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            maskedKey: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+        };
+        SellerApiKeySecret: components["schemas"]["SellerApiKey"] & {
+            secret: string;
+        };
+        SellerWebhook: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uri */
+            url: string;
+            events: string[];
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            lastDeliveryAt?: string | null;
+        };
+        SellerWebhookInput: {
+            /** Format: uri */
+            url: string;
+            events: string[];
+            /** @default true */
+            enabled: boolean;
+        };
+        SellerIntegrations: {
+            whatsappCatalog?: boolean;
+            facebookShop?: boolean;
+            odooErp?: boolean;
+        };
+        SellerShippingSettings: {
+            zone1?: number;
+            zone2?: number;
+            zone3?: number;
+            freeShippingThreshold?: number | null;
+            processingHours?: number;
+            returnWindowDays?: number;
+            /** @enum {string} */
+            returnShippingPayer?: "seller_if_defective" | "always_seller" | "always_buyer";
         };
         AdminMetrics: {
             totalRevenue?: number;
@@ -7865,6 +9144,51 @@ export interface components {
                 revenue?: number;
             }[];
         };
+        AdminStore: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            userId?: string;
+            name?: string;
+            logo?: string | null;
+            cover?: string | null;
+            verified?: boolean;
+            rating?: number;
+            productsCount?: number;
+            productIds?: string[];
+            location?: string;
+            joinedYear?: number;
+            followersCount?: number;
+            description?: string;
+            owner?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+                firstName?: string;
+                lastName?: string;
+                /** Format: email */
+                email?: string;
+                phone?: string | null;
+                /** @enum {string} */
+                status?: "active" | "suspended";
+                avatarUrl?: string | null;
+                storesCount?: number;
+            } | null;
+            reviewsCount?: number;
+            annualRevenue?: number;
+            orders?: {
+                id?: string;
+                /** Format: uuid */
+                buyerId?: string;
+                buyerName?: string;
+                total?: number;
+                storeTotal?: number;
+                itemsCount?: number;
+                status?: components["schemas"]["OrderStatus"];
+                /** Format: date-time */
+                createdAt?: string;
+            }[];
+        };
         AdminTopSeller: {
             /** Format: uuid */
             id?: string;
@@ -7877,6 +9201,8 @@ export interface components {
             revenue?: number;
             ordersCount?: number;
             rating?: number;
+            followersCount?: number;
+            subscription?: string;
         };
         Transaction: {
             /** Format: uuid */
@@ -7907,21 +9233,6 @@ export interface components {
                 card?: number;
                 cod?: number;
             }[];
-        };
-        AdminSettings: {
-            theme?: components["schemas"]["Theme"];
-            lang?: components["schemas"]["Lang"];
-            emailNotifications?: boolean;
-            pushNotifications?: boolean;
-            securityAlerts?: boolean;
-        };
-        AdminNotificationPrefs: {
-            sellerApplications?: boolean;
-            productModeration?: boolean;
-            paymentFailures?: boolean;
-            fraudAlerts?: boolean;
-            systemAlerts?: boolean;
-            userReports?: boolean;
         };
         AdminOrderCounts: {
             all?: number;
@@ -8181,9 +9492,36 @@ export interface components {
             lowStockProducts?: number;
             pendingSellerApplications?: number;
             pendingProductModeration?: number;
+            totalRevenue?: number;
+            totalOrders?: number;
+            totalBuyers?: number;
+            totalSellers?: number;
+            revenueSeries?: {
+                month?: string;
+                revenue?: number;
+                sellers?: number;
+                buyers?: number;
+            }[];
+            orderSeries?: {
+                /** Format: date */
+                day?: string;
+                orders?: number;
+                sellers?: number;
+                buyers?: number;
+            }[];
+            topSellers?: {
+                /** Format: uuid */
+                sellerId?: string;
+                sellerName?: string;
+                revenue?: number;
+            }[];
+            topCategories?: {
+                name?: string;
+                percentage?: number;
+            }[];
         };
         AuthRefreshResponse: {
-            user?: components["schemas"]["User"];
+            user?: components["schemas"]["AuthMe"];
             /** Format: date-time */
             expiresAt?: string;
         };
@@ -8229,8 +9567,15 @@ export interface components {
     parameters: {
         PageParam: number;
         LimitParam: number;
+        /** @description Cursor for pagination */
+        CursorParam: string;
         SearchParam: string;
         IdParam: string;
+        /**
+         * @description Unique key for safely retrying a payout request. Reuse the same key when retrying the same operation.
+         * @example 8c45a4c0-5d12-4c18-9f37-61bdb48f2f90
+         */
+        IdempotencyKey: string;
         /** @description CSRF token returned by GET /auth/csrf. */
         CsrfHeader: string;
         DateFromParam: string;

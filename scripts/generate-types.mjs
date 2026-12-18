@@ -238,20 +238,12 @@ ${schemaNames
   .join("\n")}
 `
 
-  const indexContent = `export type {
-${schemaNames.map((name) => `  ${name},`).join("\n")}
-} from "./types.js"
-
-export type { components, paths } from "./api.js"
-`
-
   await fs.writeFile(typesPath, typesContent, "utf8")
-  await fs.writeFile(indexPath, indexContent, "utf8")
 
   console.log("")
   console.log("Generated successfully:")
   console.log(`  ${path.relative(root, typesPath)}`)
-  console.log(`  ${path.relative(root, indexPath)}`)
+  console.log("  src/index.ts is maintained manually (domain exports)")
 }
 
 main().catch((error) => {

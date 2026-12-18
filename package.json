@@ -1,22 +1,85 @@
 {
   "name": "@Fiandriananaprime/nova_api_type",
-  "version": "1.2.0",
-  "description": "Shared API types generated from OpenAPI",
+  "version": "2.0.0",
+  "description": "Shared TypeScript API contracts for NovaMarket, generated from the gateway OpenAPI specification",
+  "type": "module",
   "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    },
+    "./common": {
+      "types": "./src/common/index.ts"
+    },
+    "./auth": {
+      "types": "./src/auth/index.ts"
+    },
+    "./users": {
+      "types": "./src/users/index.ts"
+    },
+    "./products": {
+      "types": "./src/products/index.ts"
+    },
+    "./inventory": {
+      "types": "./src/inventory/index.ts"
+    },
+    "./stores": {
+      "types": "./src/stores/index.ts"
+    },
+    "./reviews": {
+      "types": "./src/reviews/index.ts"
+    },
+    "./orders": {
+      "types": "./src/orders/index.ts"
+    },
+    "./payments": {
+      "types": "./src/payments/index.ts"
+    },
+    "./seller-payments": {
+      "types": "./src/seller-payments/index.ts"
+    },
+    "./delivery": {
+      "types": "./src/delivery/index.ts"
+    },
+    "./promotions": {
+      "types": "./src/promotions/index.ts"
+    },
+    "./notifications": {
+      "types": "./src/notifications/index.ts"
+    },
+    "./administration": {
+      "types": "./src/administration/index.ts"
+    },
+    "./events": {
+      "types": "./src/events/index.ts"
+    },
+    "./seller": {
+      "types": "./src/seller/index.ts"
+    },
+    "./types": {
+      "types": "./src/types.ts"
+    },
+    "./api": {
+      "types": "./src/api.ts"
+    }
+  },
   "files": [
-    "src/api.ts",
-    "src/index.ts",
-    "src/types.ts"
+    "src",
+    "README.md",
+    "MIGRATION.md"
   ],
   "scripts": {
-    "generate": "openapi-typescript ./openapi.yaml -o ./src/api.ts",
+    "generate": "openapi-typescript ../NovaApiGateway/openapi.yaml -o src/api.ts",
     "generate:aliases": "node ./scripts/generate-types.mjs",
-    "generate:all": "npm run generate && npm run generate:aliases"
+    "generate:all": "npm run generate && npm run generate:aliases",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },
   "devDependencies": {
-    "openapi-typescript": "^7.13.0"
+    "openapi-typescript": "^7.13.0",
+    "typescript": "5.9.3"
   }
 }
