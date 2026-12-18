@@ -1,6 +1,6 @@
 {
   "name": "@Fiandriananaprime/nova_api_type",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Shared TypeScript API contracts for NovaMarket, generated from the gateway OpenAPI specification",
   "type": "module",
   "types": "src/index.ts",

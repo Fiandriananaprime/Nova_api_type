@@ -9442,7 +9442,7 @@ export interface components {
             status?: components["schemas"]["UserStatus"];
         };
         CsrfToken: {
-            token: string;
+            csrfToken: string;
         };
         PlatformSettings: {
             platformName?: string;
